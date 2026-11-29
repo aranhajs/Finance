@@ -5,7 +5,7 @@ import pandas as pd
 # ---------------------------------------------------------
 # CONFIGURAÇÃO DA PÁGINA E LOGIN GOOGLE (OPCIONAL PARA TESTE)
 # ---------------------------------------------------------
-EXIGIR_LOGIN_GOOGLE = False  # Mude para True após configurar .streamlit/secrets.toml [auth]
+EXIGIR_LOGIN_GOOGLE = True  # Mude para True após configurar .streamlit/secrets.toml [auth]
 
 st.set_page_config(
     page_title="Valuation B3 & Carteira - Graham & Bazin",
@@ -14,7 +14,7 @@ st.set_page_config(
 )
 
 if EXIGIR_LOGIN_GOOGLE:
-    if not getattr(st.user, "is_logged_in", True):
+    if not getattr(st.user, "is_logged_in", False):
         st.title("🔐 Acesso Restrito - Valuation B3")
         st.markdown("Faça login com sua conta Google para acessar a calculadora e sua carteira.")
         if st.button("Entrar com Google", type="primary"):
