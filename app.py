@@ -5,7 +5,7 @@ import pandas as pd
 # ---------------------------------------------------------
 # CONFIGURAÇÃO DA PÁGINA E LOGIN GOOGLE (OPCIONAL PARA TESTE)
 # ---------------------------------------------------------
-EXIGIR_LOGIN_GOOGLE = False  # Mude para True após configurar .streamlit/secrets.toml [auth]
+EXIGIR_LOGIN_GOOGLE = True  # Mude para True após configurar .streamlit/secrets.toml [auth]
 
 st.set_page_config(
     page_title="Valuation B3 & Carteira - Graham & Bazin",
