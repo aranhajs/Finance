@@ -5,27 +5,29 @@ import pandas as pd
 # ---------------------------------------------------------
 # CONFIGURAÇÃO DA PÁGINA E LOGIN GOOGLE (OPCIONAL PARA TESTE)
 # ---------------------------------------------------------
-EXIGIR_LOGIN_GOOGLE = True  # Mude para True após configurar .streamlit/secrets.toml [auth]
-
-st.set_page_config(
-    page_title="Valuation B3 & Carteira - Graham & Bazin",
-    page_icon="📈",
-    layout="wide"
-)
-
 if EXIGIR_LOGIN_GOOGLE:
-    if not getattr(st.user, "is_logged_in", False):
+    is_logged_in = bool(getattr(st.user, "is_logged_in", False))
+    if not is_logged_in:
         st.title("🔐 Acesso Restrito - Valuation B3")
         st.markdown("Faça login com sua conta Google para acessar a calculadora e sua carteira.")
         if st.button("Entrar com Google", type="primary"):
-            st.login()
+            try:
+                st.login()
+            except Exception as e:
+                st.error(f"Não foi possível iniciar o login Google. Verifique [auth] nos Secrets: {e}")
         st.stop()
     else:
+        nome_usuario = getattr(st.user, "name", None) or "Usuário Google"
+        email_usuario = getattr(st.user, "email", None) or ""
         with st.sidebar:
-            st.write(f"👤 **{st.user.name}**")
-            st.caption(st.user.email)
+            st.write(f"👤 **{nome_usuario}**")
+            if email_usuario:
+                st.caption(email_usuario)
             if st.button("Sair"):
-                st.logout()
+                try:
+                    st.logout()
+                except Exception as e:
+                    st.error(f"Erro ao sair: {e}")
 
 # ---------------------------------------------------------
 # LISTA DE ATIVOS DA B3 (SEM DUPLICATAS E EM ORDEM ALFABÉTICA)
