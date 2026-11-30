@@ -18,6 +18,11 @@ if EXIGIR_LOGIN_GOOGLE:
         st.title("🔐 Acesso Restrito - Valuation B3")
         st.markdown("Faça login com sua conta Google para acessar a calculadora e sua carteira.")
         if st.button("Entrar com Google", type="primary"):
+            if st.button("Entrar com Google", type="primary"):
+            auth_sec = st.secrets.get("auth", {})
+            st.write("Chaves em [auth]:", list(auth_sec.keys()) if hasattr(auth_sec, "keys") else type(auth_sec))
+            google_sec = auth_sec.get("google", {}) if hasattr(auth_sec, "get") else {}
+            st.write("Chaves em [auth.google]:", list(google_sec.keys()) if hasattr(google_sec, "keys") else type(google_sec))
             st.login()
         st.stop()
     else:
