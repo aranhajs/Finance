@@ -5,6 +5,14 @@ import pandas as pd
 # ---------------------------------------------------------
 # CONFIGURAÇÃO DA PÁGINA E LOGIN GOOGLE (OPCIONAL PARA TESTE)
 # ---------------------------------------------------------
+EXIGIR_LOGIN_GOOGLE = True  # Mude para True após configurar .streamlit/secrets.toml [auth]
+
+st.set_page_config(
+    page_title="Valuation B3 & Carteira - Graham & Bazin",
+    page_icon="📈",
+    layout="wide"
+)
+
 if EXIGIR_LOGIN_GOOGLE:
     if not getattr(st.user, "is_logged_in", False):
         st.title("🔐 Acesso Restrito - Valuation B3")
