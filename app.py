@@ -6,28 +6,18 @@ import pandas as pd
 # CONFIGURAÇÃO DA PÁGINA E LOGIN GOOGLE (OPCIONAL PARA TESTE)
 # ---------------------------------------------------------
 if EXIGIR_LOGIN_GOOGLE:
-    is_logged_in = bool(getattr(st.user, "is_logged_in", False))
-    if not is_logged_in:
+    if not getattr(st.user, "is_logged_in", False):
         st.title("🔐 Acesso Restrito - Valuation B3")
         st.markdown("Faça login com sua conta Google para acessar a calculadora e sua carteira.")
         if st.button("Entrar com Google", type="primary"):
-            try:
-                st.login()
-            except Exception as e:
-                st.error(f"Não foi possível iniciar o login Google. Verifique [auth] nos Secrets: {e}")
+            st.login()
         st.stop()
     else:
-        nome_usuario = getattr(st.user, "name", None) or "Usuário Google"
-        email_usuario = getattr(st.user, "email", None) or ""
         with st.sidebar:
-            st.write(f"👤 **{nome_usuario}**")
-            if email_usuario:
-                st.caption(email_usuario)
+            st.write(f"👤 **{st.user.name}**")
+            st.caption(st.user.email)
             if st.button("Sair"):
-                try:
-                    st.logout()
-                except Exception as e:
-                    st.error(f"Erro ao sair: {e}")
+                st.logout()
 
 # ---------------------------------------------------------
 # LISTA DE ATIVOS DA B3 (SEM DUPLICATAS E EM ORDEM ALFABÉTICA)
