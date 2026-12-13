@@ -1,18 +1,15 @@
 import json
-from pathlib import Path
 
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 import yfinance as yf
 from deep_translator import GoogleTranslator
 
 # ---------------------------------------------------------
-# CONFIGURAÇÃO DA PÁGINA, PERSISTÊNCIA LOCAL E LOGIN GOOGLE
+# CONFIGURAÇÃO DA PÁGINA E LOGIN GOOGLE
 # ---------------------------------------------------------
 EXIGIR_LOGIN_GOOGLE = False
-
-PASTA_DADOS = Path("dados_carteira")
-PASTA_DADOS.mkdir(exist_ok=True)
 
 CARTEIRA_PADRAO = [
     {"ticker": "PETR4.SA", "qtd": 100, "preco_medio": 32.50},
@@ -54,29 +51,85 @@ if EXIGIR_LOGIN_GOOGLE:
                     st.error(f"Erro ao encerrar sessão: {e}")
 
 
-def obter_arquivo_carteira() -> Path:
+def obter_chave_storage() -> str:
     if EXIGIR_LOGIN_GOOGLE and bool(getattr(st.user, "is_logged_in", False)):
         email = (getattr(st.user, "email", None) or "usuario").strip().lower()
-        nome_seguro = "".join(c if c.isalnum() or c in ("@", ".", "_", "-") else "_" for c in email)
-        return PASTA_DADOS / f"carteira_{nome_seguro}.json"
-    return PASTA_DADOS / "carteira_padrao.json"
+        return f"valuation_b3_carteira_{email}"
+    return "valuation_b3_carteira_dispositivo"
 
 
-def carregar_carteira_disco() -> list[dict]:
-    arq = obter_arquivo_carteira()
-    if arq.exists():
+def salvar_carteira_navegador(carteira: list[dict], chave_storage: str) -> None:
+    payload = json.dumps(carteira, ensure_ascii=False)
+    chave_js = json.dumps(chave_storage)
+    components.html(
+        f"""
+        <script>
+        try {{
+            window.localStorage.setItem({chave_js}, {json.dumps(payload)});
+        }} catch (e) {{
+            console.error("Erro ao salvar carteira no localStorage:", e);
+        }}
+        </script>
+        """,
+        height=0,
+    )
+
+
+def sincronizar_carteira_do_navegador(chave_storage: str) -> None:
+    """Lê a carteira salva no localStorage do dispositivo atual via query_params uma única vez."""
+    if st.session_state.get("_carteira_carregada_chave") == chave_storage:
+        return
+
+    raw_param = st.query_params.get("carteira_b64")
+    if raw_param:
         try:
-            dados = json.loads(arq.read_text(encoding="utf-8"))
+            import base64
+            decodificado = base64.urlsafe_b64decode(raw_param.encode("ascii")).decode("utf-8")
+            dados = json.loads(decodificado)
             if isinstance(dados, list):
-                return dados
+                st.session_state.carteira = dados
+                st.session_state["_carteira_carregada_chave"] = chave_storage
+                return
         except Exception:
             pass
-    return [item.copy() for item in CARTEIRA_PADRAO]
 
+    if "carteira" not in st.session_state:
+        st.session_state.carteira = [item.copy() for item in CARTEIRA_PADRAO]
 
-def salvar_carteira_disco(carteira: list[dict]) -> None:
-    arq = obter_arquivo_carteira()
-    arq.write_text(json.dumps(carteira, ensure_ascii=False, indent=2), encoding="utf-8")
+    chave_js = json.dumps(chave_storage)
+    padrao_js = json.dumps(json.dumps(st.session_state.carteira, ensure_ascii=False))
+    components.html(
+        f"""
+        <script>
+        (function() {{
+            const key = {chave_js};
+            let stored = null;
+            try {{
+                stored = window.localStorage.getItem(key);
+                if (stored === null) {{
+                    stored = {padrao_js};
+                    window.localStorage.setItem(key, stored);
+                }}
+            }} catch (e) {{
+                return;
+            }}
+            const bytes = new TextEncoder().encode(stored);
+            let bin = "";
+            for (let i = 0; i < bytes.length; i++) {{
+                bin += String.fromCharCode(bytes[i]);
+            }}
+            const b64 = btoa(bin).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/, "");
+            const url = new URL(window.parent.location.href);
+            if (url.searchParams.get("carteira_b64") !== b64) {{
+                url.searchParams.set("carteira_b64", b64);
+                window.parent.location.replace(url.toString());
+            }}
+        }})();
+        </script>
+        """,
+        height=0,
+    )
+    st.session_state["_carteira_carregada_chave"] = chave_storage
 
 
 # ---------------------------------------------------------
@@ -589,14 +642,17 @@ with aba_analise:
 # ABA 2: MINHA CARTEIRA
 # =========================================================
 with aba_carteira:
+    chave_storage = obter_chave_storage()
+    sincronizar_carteira_do_navegador(chave_storage)
+
     st.subheader("💼 Carteira de Investimentos")
     st.caption(
-        f"Salva automaticamente em `{obter_arquivo_carteira()}`. "
-        "Adicione ou remova ativos para acompanhar patrimônio, preço médio e status em Graham/Bazin."
+        "Armazenada localmente no navegador deste dispositivo (`localStorage`). "
+        "Alterações no computador não afetam o celular."
     )
 
     if "carteira" not in st.session_state:
-        st.session_state.carteira = carregar_carteira_disco()
+        st.session_state.carteira = [item.copy() for item in CARTEIRA_PADRAO]
 
     with st.expander("➕ Adicionar Ativo à Carteira", expanded=True):
         c1, c2, c3, c4 = st.columns([2, 1, 1, 1])
@@ -610,15 +666,18 @@ with aba_carteira:
             st.write("")
             st.write("")
             if st.button("Adicionar", type="primary"):
-                st.session_state.carteira.append(
+                nova_carteira = st.session_state.carteira + [
                     {
                         "ticker": ticker_carteira,
                         "qtd": int(qtd_carteira),
                         "preco_medio": float(pm_carteira),
                     }
-                )
-                salvar_carteira_disco(st.session_state.carteira)
-                st.success(f"{ticker_carteira} adicionado à carteira.")
+                ]
+                st.session_state.carteira = nova_carteira
+                salvar_carteira_navegador(nova_carteira, chave_storage)
+                st.query_params.pop("carteira_b64", None)
+                st.session_state["_carteira_carregada_chave"] = chave_storage
+                st.success(f"{ticker_carteira} adicionado à carteira deste dispositivo.")
                 st.rerun()
 
     if st.session_state.carteira:
@@ -678,8 +737,11 @@ with aba_carteira:
             item_remover = st.selectbox("Remover ativo da carteira:", opcoes_remocao)
             if st.button("Remover Selecionado"):
                 indice = int(item_remover.split(" - ")[0]) - 1
-                st.session_state.carteira.pop(indice)
-                salvar_carteira_disco(st.session_state.carteira)
+                nova_carteira = [
+                    it for i, it in enumerate(st.session_state.carteira) if i != indice
+                ]
+                st.session_state.carteira = nova_carteira
+                salvar_carteira_navegador(nova_carteira, chave_storage)
                 st.rerun()
         with col_exp:
             st.write("")
@@ -687,15 +749,16 @@ with aba_carteira:
             st.download_button(
                 label="💾 Baixar JSON",
                 data=json.dumps(st.session_state.carteira, ensure_ascii=False, indent=2),
-                file_name=obter_arquivo_carteira().name,
+                file_name="carteira_dispositivo.json",
                 mime="application/json",
             )
         with col_rst:
             st.write("")
             st.write("")
             if st.button("↩️ Padrão"):
-                st.session_state.carteira = [item.copy() for item in CARTEIRA_PADRAO]
-                salvar_carteira_disco(st.session_state.carteira)
+                nova_carteira = [item.copy() for item in CARTEIRA_PADRAO]
+                st.session_state.carteira = nova_carteira
+                salvar_carteira_navegador(nova_carteira, chave_storage)
                 st.rerun()
     else:
         st.info("Sua carteira está vazia. Adicione um ativo acima para começar.")
