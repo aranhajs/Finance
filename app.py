@@ -5,7 +5,7 @@ import yfinance as yf
 # ---------------------------------------------------------
 # CONFIGURAÇÃO DA PÁGINA E LOGIN GOOGLE
 # ---------------------------------------------------------
-EXIGIR_LOGIN_GOOGLE = True
+EXIGIR_LOGIN_GOOGLE = False
 
 st.set_page_config(
     page_title="Valuation B3 & Carteira - Graham & Bazin",
