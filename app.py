@@ -333,9 +333,179 @@ with aba_analise:
                         else:
                             st.info("ℹ️ Dados de LPA/VPA indisponíveis (comum em FIIs ou prejuízo).")
 
-                         # 2. BAZIN
-                        with col_b:
-                            st.subheader("💰 Método de Bazin")
-                            if dados["bazin_valido"]:
-                                preco_teto_bazin = dados["preco_teto_bazin"]
-                                margem_bazin = dados["margem_bazin"]
+                    # 2. BAZIN
+                    with col_b:
+                        st.subheader("💰 Método de Bazin")
+                        if dados["bazin_valido"]:
+                            preco_teto_bazin = dados["preco_teto_bazin"]
+                            margem_bazin = dados["margem_bazin"]
+                            st.write(f"**Dividendos (últimos 12m):** R$ {fmt_numero(dados['total_div_12m'])}")
+                            st.write(f"**Taxa Alvo Configurada:** {taxa_bazin_pct:.1f}% a.a.")
+                            st.metric(
+                                "Preço Teto (Bazin)",
+                                f"R$ {fmt_numero(preco_teto_bazin)}",
+                                delta=f"{margem_bazin:.2f}% de margem",
+                            )
+                            if dados["aprovado_bazin"]:
+                                st.success(f"✅ Abaixo do Preço Teto! Margem de **{margem_bazin:.1f}%**.")
+                            else:
+                                st.warning(f"⚠️ Acima do Preço Teto de Bazin (-{abs(margem_bazin):.1f}%).")
+                        else:
+                            st.info("ℹ️ Sem dividendos registrados nos últimos 12 meses.")
+
+                    # 3. DIAGNÓSTICO CONSOLIDADO
+                    st.divider()
+                    st.subheader("🎯 Diagnóstico Consolidado & Dica de Análise")
+
+                    is_fii = ticker_selecionado.endswith("11.SA")
+                    graham_valido = dados["graham_valido"]
+                    aprovado_graham = dados["aprovado_graham"]
+                    margem_graham = dados["margem_graham"] or 0.0
+                    bazin_valido = dados["bazin_valido"]
+                    aprovado_bazin = dados["aprovado_bazin"]
+                    margem_bazin = dados["margem_bazin"] or 0.0
+
+                    if is_fii and not graham_valido:
+                        if bazin_valido and aprovado_bazin:
+                            st.success(
+                                f"🟢 **Oportunidade de Renda (FII):** **{ticker_selecionado}** está abaixo do Preço Teto de Bazin "
+                                f"(margem de **{margem_bazin:.1f}%**). **Dica:** Avalie P/VP, vacância e contratos."
+                            )
+                        elif bazin_valido and not aprovado_bazin:
+                            st.warning(
+                                f"🟡 **Aguardar / Cautela (FII):** **{ticker_selecionado}** está acima do Preço Teto de Bazin "
+                                f"para {taxa_bazin_pct:.1f}% a.a."
+                            )
+                        else:
+                            st.error("🔴 **Sem Dados Suficientes:** Sem histórico de proventos nos últimos 12 meses.")
+                    elif graham_valido and bazin_valido:
+                        if aprovado_graham and aprovado_bazin:
+                            st.success(
+                                f"🟢 **Forte Atratividade (Dupla Aprovação):** **{ticker_selecionado}** está abaixo de Graham "
+                                f"(**+{margem_graham:.1f}%**) e de Bazin (**+{margem_bazin:.1f}%**)."
+                            )
+                        elif aprovado_graham and not aprovado_bazin:
+                            st.info(
+                                f"🔵 **Foco em Crescimento (Graham):** Desconto de **+{margem_graham:.1f}%** em Graham, "
+                                f"mas dividendos abaixo da meta de {taxa_bazin_pct:.1f}% a.a."
+                            )
+                        elif not aprovado_graham and aprovado_bazin:
+                            st.info(
+                                f"🔵 **Foco em Dividendos (Bazin):** Acima de Graham, mas com margem de **+{margem_bazin:.1f}%** "
+                                f"no Preço Teto de Bazin."
+                            )
+                        else:
+                            st.error(
+                                f"🔴 **Caro nos Dois Métodos:** **{ticker_selecionado}** está acima de Graham e de Bazin."
+                            )
+                    elif graham_valido and not bazin_valido:
+                        if aprovado_graham:
+                            st.info(
+                                f"🔵 **Desconto Patrimonial:** Desconto de **{margem_graham:.1f}%** em Graham sem dividendos recentes."
+                            )
+                        else:
+                            st.warning("🟡 **Cautela:** Sem dividendos recentes e cotação acima do preço justo de Graham.")
+                    else:
+                        st.error("🔴 **Alerta Fundamentalista:** LPA indisponível/negativo e sem dividendos recentes.")
+
+                    st.caption(
+                        "⚠️ *Ferramenta educacional baseada em dados públicos passados. Não é recomendação de investimento.*"
+                    )
+
+            except Exception as e:
+                st.error(f"Erro ao processar o ativo: {e}")
+
+# =========================================================
+# ABA 2: MINHA CARTEIRA
+# =========================================================
+with aba_carteira:
+    st.subheader("💼 Carteira de Investimentos")
+    st.caption("Adicione ou remova ativos para acompanhar patrimônio, preço médio e status em Graham/Bazin.")
+
+    if "carteira" not in st.session_state:
+        st.session_state.carteira = [
+            {"ticker": "PETR4.SA", "qtd": 100, "preco_medio": 32.50},
+            {"ticker": "HGLG11.SA", "qtd": 15, "preco_medio": 158.00},
+        ]
+
+    with st.expander("➕ Adicionar Ativo à Carteira", expanded=True):
+        c1, c2, c3, c4 = st.columns([2, 1, 1, 1])
+        with c1:
+            ticker_carteira = st.selectbox("Ativo:", tickers_b3, key="select_carteira")
+        with c2:
+            qtd_carteira = st.number_input("Quantidade", min_value=1, step=1, value=10, key="qtd_carteira")
+        with c3:
+            pm_carteira = st.number_input("Preço Médio (R$)", min_value=0.01, step=0.10, value=20.00, key="pm_carteira")
+        with c4:
+            st.write("")
+            st.write("")
+            if st.button("Adicionar", type="primary"):
+                st.session_state.carteira.append(
+                    {
+                        "ticker": ticker_carteira,
+                        "qtd": int(qtd_carteira),
+                        "preco_medio": float(pm_carteira),
+                    }
+                )
+                st.success(f"{ticker_carteira} adicionado à carteira.")
+                st.rerun()
+
+    if st.session_state.carteira:
+        linhas = []
+        total_investido = 0.0
+        patrimonio_atual = 0.0
+
+        for idx, item in enumerate(st.session_state.carteira):
+            t = item["ticker"]
+            qtd = item["qtd"]
+            pm = item["preco_medio"]
+            investido = qtd * pm
+            total_investido += investido
+
+            dados_t = calcular_metricas(t, taxa_bazin)
+            preco_atual = dados_t["preco_atual"] if dados_t else pm
+            atual = qtd * preco_atual
+            patrimonio_atual += atual
+            lucro = atual - investido
+            rent = (lucro / investido) * 100 if investido > 0 else 0.0
+
+            status_list = []
+            if dados_t and dados_t["aprovado_graham"]:
+                status_list.append("Graham OK")
+            if dados_t and dados_t["aprovado_bazin"]:
+                status_list.append("Bazin OK")
+            status_str = " | ".join(status_list) if status_list else "Aguardar / Checar"
+
+            linhas.append(
+                {
+                    "#": idx + 1,
+                    "Ativo": t.replace(".SA", ""),
+                    "Qtd": qtd,
+                    "Preço Médio": f"R$ {fmt_numero(pm)}",
+                    "Cotação Atual": f"R$ {fmt_numero(preco_atual)}",
+                    "Valor Atual": f"R$ {fmt_numero(atual)}",
+                    "Rentabilidade": f"{rent:+.2f}%",
+                    "Sinal": status_str,
+                }
+            )
+
+        m1, m2, m3 = st.columns(3)
+        m1.metric("Total Investido", f"R$ {fmt_numero(total_investido)}")
+        m2.metric("Patrimônio Atual", f"R$ {fmt_numero(patrimonio_atual)}")
+        resultado = patrimonio_atual - total_investido
+        rent_total = (resultado / total_investido * 100) if total_investido > 0 else 0.0
+        m3.metric("Resultado Total", f"R$ {fmt_numero(resultado)}", delta=f"{rent_total:+.2f}%")
+
+        st.dataframe(pd.DataFrame(linhas), width="stretch", hide_index=True)
+
+        opcoes_remocao = [
+            f"{i + 1} - {item['ticker']} ({item['qtd']} un)"
+            for i, item in enumerate(st.session_state.carteira)
+        ]
+        item_remover = st.selectbox("Remover ativo da carteira:", opcoes_remocao)
+        if st.button("Remover Selecionado"):
+            indice = int(item_remover.split(" - ")[0]) - 1
+            st.session_state.carteira.pop(indice)
+            st.rerun()
+    else:
+        st.info("Sua carteira está vazia. Adicione um ativo acima para começar.")
