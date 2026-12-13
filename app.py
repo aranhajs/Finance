@@ -333,9 +333,9 @@ with aba_analise:
                         else:
                             st.info("ℹ️ Dados de LPA/VPA indisponíveis (comum em FIIs ou prejuízo).")
 
-                    # 2. BAZIN
-                    with col_b:
-                        st.subheader("💰 Método de Bazin")
-                        if dados["bazin_valido"]:
-                            preco_teto_bazin = dados["preco_teto_bazin"]
-                            margem_bazin = dados["margem_bazin"]
+                         # 2. BAZIN
+                        with col_b:
+                            st.subheader("💰 Método de Bazin")
+                            if dados["bazin_valido"]:
+                                preco_teto_bazin = dados["preco_teto_bazin"]
+                                margem_bazin = dados["margem_bazin"]
