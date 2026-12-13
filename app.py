@@ -1,11 +1,12 @@
 import pandas as pd
 import streamlit as st
 import yfinance as yf
+from deep_translator import GoogleTranslator
 
 # ---------------------------------------------------------
 # CONFIGURAÇÃO DA PÁGINA E LOGIN GOOGLE
 # ---------------------------------------------------------
-EXIGIR_LOGIN_GOOGLE = False
+EXIGIR_LOGIN_GOOGLE = True
 
 st.set_page_config(
     page_title="Valuation B3 & Carteira - Graham & Bazin",
@@ -96,7 +97,7 @@ tickers_b3 = sorted(
 
 
 # ---------------------------------------------------------
-# FUNÇÕES DE DADOS, FORMATAÇÃO E CÁLCULO
+# FUNÇÕES DE DADOS, TRADUÇÃO, FORMATAÇÃO E CÁLCULO
 # ---------------------------------------------------------
 def fmt_numero(valor, sufixo: str = "", prefixo: str = "", casas: int = 2) -> str:
     if valor is None or (isinstance(valor, float) and pd.isna(valor)):
@@ -121,6 +122,16 @@ def fmt_valor_mercado(valor) -> str:
     if num >= 1e6:
         return f"R$ {fmt_numero(num / 1e6, casas=2)} mi"
     return f"R$ {fmt_numero(num, casas=2)}"
+
+
+@st.cache_data(ttl=86400)
+def traduzir_para_pt(texto: str) -> str:
+    if not texto:
+        return ""
+    try:
+        return GoogleTranslator(source="en", target="pt").translate(texto[:4500])
+    except Exception:
+        return texto
 
 
 @st.cache_data(ttl=3600)
@@ -211,12 +222,16 @@ def calcular_metricas(ticker: str, taxa_bazin: float):
         else None
     )
 
+    setor_bruto = info.get("sector") or "Não informado"
+    subsetor_bruto = info.get("industry") or "Não informado"
+    resumo_bruto = info.get("longBusinessSummary") or ""
+
     return {
         "preco_atual": preco_atual_f,
         "nome": info.get("longName") or info.get("shortName") or ticker,
-        "setor": info.get("sector") or "Não informado",
-        "subsetor": info.get("industry") or "Não informado",
-        "resumo": info.get("longBusinessSummary") or "",
+        "setor": traduzir_para_pt(setor_bruto) if setor_bruto != "Não informado" else setor_bruto,
+        "subsetor": traduzir_para_pt(subsetor_bruto) if subsetor_bruto != "Não informado" else subsetor_bruto,
+        "resumo": traduzir_para_pt(resumo_bruto) if resumo_bruto else "",
         "valor_mercado": info.get("marketCap"),
         # Graham
         "lpa": lpa,
