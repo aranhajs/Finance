@@ -1,12 +1,23 @@
+import json
+from pathlib import Path
+
 import pandas as pd
 import streamlit as st
 import yfinance as yf
 from deep_translator import GoogleTranslator
 
 # ---------------------------------------------------------
-# CONFIGURAÇÃO DA PÁGINA E LOGIN GOOGLE
+# CONFIGURAÇÃO DA PÁGINA, PERSISTÊNCIA LOCAL E LOGIN GOOGLE
 # ---------------------------------------------------------
 EXIGIR_LOGIN_GOOGLE = False
+
+PASTA_DADOS = Path("dados_carteira")
+PASTA_DADOS.mkdir(exist_ok=True)
+
+CARTEIRA_PADRAO = [
+    {"ticker": "PETR4.SA", "qtd": 100, "preco_medio": 32.50},
+    {"ticker": "HGLG11.SA", "qtd": 15, "preco_medio": 158.00},
+]
 
 st.set_page_config(
     page_title="Valuation B3 & Carteira - Graham & Bazin",
@@ -41,6 +52,32 @@ if EXIGIR_LOGIN_GOOGLE:
                     st.logout()
                 except Exception as e:
                     st.error(f"Erro ao encerrar sessão: {e}")
+
+
+def obter_arquivo_carteira() -> Path:
+    if EXIGIR_LOGIN_GOOGLE and bool(getattr(st.user, "is_logged_in", False)):
+        email = (getattr(st.user, "email", None) or "usuario").strip().lower()
+        nome_seguro = "".join(c if c.isalnum() or c in ("@", ".", "_", "-") else "_" for c in email)
+        return PASTA_DADOS / f"carteira_{nome_seguro}.json"
+    return PASTA_DADOS / "carteira_padrao.json"
+
+
+def carregar_carteira_disco() -> list[dict]:
+    arq = obter_arquivo_carteira()
+    if arq.exists():
+        try:
+            dados = json.loads(arq.read_text(encoding="utf-8"))
+            if isinstance(dados, list):
+                return dados
+        except Exception:
+            pass
+    return [item.copy() for item in CARTEIRA_PADRAO]
+
+
+def salvar_carteira_disco(carteira: list[dict]) -> None:
+    arq = obter_arquivo_carteira()
+    arq.write_text(json.dumps(carteira, ensure_ascii=False, indent=2), encoding="utf-8")
+
 
 # ---------------------------------------------------------
 # LISTA DE ATIVOS DA B3 E MAPA DE SEGMENTOS (TOP PLAYERS)
@@ -553,13 +590,13 @@ with aba_analise:
 # =========================================================
 with aba_carteira:
     st.subheader("💼 Carteira de Investimentos")
-    st.caption("Adicione ou remova ativos para acompanhar patrimônio, preço médio e status em Graham/Bazin.")
+    st.caption(
+        f"Salva automaticamente em `{obter_arquivo_carteira()}`. "
+        "Adicione ou remova ativos para acompanhar patrimônio, preço médio e status em Graham/Bazin."
+    )
 
     if "carteira" not in st.session_state:
-        st.session_state.carteira = [
-            {"ticker": "PETR4.SA", "qtd": 100, "preco_medio": 32.50},
-            {"ticker": "HGLG11.SA", "qtd": 15, "preco_medio": 158.00},
-        ]
+        st.session_state.carteira = carregar_carteira_disco()
 
     with st.expander("➕ Adicionar Ativo à Carteira", expanded=True):
         c1, c2, c3, c4 = st.columns([2, 1, 1, 1])
@@ -580,6 +617,7 @@ with aba_carteira:
                         "preco_medio": float(pm_carteira),
                     }
                 )
+                salvar_carteira_disco(st.session_state.carteira)
                 st.success(f"{ticker_carteira} adicionado à carteira.")
                 st.rerun()
 
@@ -631,14 +669,33 @@ with aba_carteira:
 
         st.dataframe(pd.DataFrame(linhas), width="stretch", hide_index=True)
 
-        opcoes_remocao = [
-            f"{i + 1} - {item['ticker']} ({item['qtd']} un)"
-            for i, item in enumerate(st.session_state.carteira)
-        ]
-        item_remover = st.selectbox("Remover ativo da carteira:", opcoes_remocao)
-        if st.button("Remover Selecionado"):
-            indice = int(item_remover.split(" - ")[0]) - 1
-            st.session_state.carteira.pop(indice)
-            st.rerun()
+        col_rem, col_exp, col_rst = st.columns([2, 1, 1])
+        with col_rem:
+            opcoes_remocao = [
+                f"{i + 1} - {item['ticker']} ({item['qtd']} un)"
+                for i, item in enumerate(st.session_state.carteira)
+            ]
+            item_remover = st.selectbox("Remover ativo da carteira:", opcoes_remocao)
+            if st.button("Remover Selecionado"):
+                indice = int(item_remover.split(" - ")[0]) - 1
+                st.session_state.carteira.pop(indice)
+                salvar_carteira_disco(st.session_state.carteira)
+                st.rerun()
+        with col_exp:
+            st.write("")
+            st.write("")
+            st.download_button(
+                label="💾 Baixar JSON",
+                data=json.dumps(st.session_state.carteira, ensure_ascii=False, indent=2),
+                file_name=obter_arquivo_carteira().name,
+                mime="application/json",
+            )
+        with col_rst:
+            st.write("")
+            st.write("")
+            if st.button("↩️ Padrão"):
+                st.session_state.carteira = [item.copy() for item in CARTEIRA_PADRAO]
+                salvar_carteira_disco(st.session_state.carteira)
+                st.rerun()
     else:
         st.info("Sua carteira está vazia. Adicione um ativo acima para começar.")
