@@ -14,7 +14,7 @@ st.set_page_config(
 )
 
 if EXIGIR_LOGIN_GOOGLE:
-    if not getattr(st.user, "is_logged_in", True):
+    if not getattr(st.user, "is_logged_in", False):
         st.title("🔐 Acesso Restrito - Valuation B3")
         st.markdown("Faça login com sua conta Google para acessar a calculadora e sua carteira.")
         if st.button("Entrar com Google", type="primary"):
