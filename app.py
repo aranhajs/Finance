@@ -322,7 +322,7 @@ with aba_analise:
 
                     if dados["resumo"]:
                         with st.expander("📝 Resumo da Empresa"):
-                            st.write(dados["resumo"])
+                            st.write(traduzir_para_pt(dados["resumo"]))
 
                     st.divider()
 
