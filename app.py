@@ -390,4 +390,5 @@ with aba_analise:
                             st.write(f"**LPA (Lucro por Ação):** R$ {fmt_numero(dados['lpa'])}")
                             st.write(f"**VPA (Valor Patrimonial):** R$ {fmt_numero(dados['vpa'])}")
                             st.metric(
-                                "Preço
+                                "Preço Graham": f"R$ {fmt_numero(item['preco_graham'])}" if item["preco_graham"] else "N/D",
+"Teto Bazin": f"R$ {fmt_numero(item['preco_teto_bazin'])}" if item["preco_teto_bazin"] else "N/D",
